@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sheets-chatbot (Make webhook)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; max-width: 860px; margin: 32px auto; padding: 0 16px; }
+    h1 { margin: 0 0 12px; }
+    .row { display: flex; gap: 8px; }
+    input, button { font-size: 16px; padding: 10px 12px; }
+    input { flex: 1; }
+    button { cursor: pointer; }
+    .chat { margin-top: 18px; border: 1px solid #ddd; border-radius: 10px; padding: 12px; background: #fafafa; }
+    .msg { padding: 10px 12px; border-radius: 10px; margin: 8px 0; white-space: pre-wrap; }
+    .user { background: #e8f0ff; }
+    .bot { background: #e8ffe8; }
+    .meta { color: #666; font-size: 13px; margin-top: 8px; }
+    .error { background: #ffe8e8; }
+    code { background: #f2f2f2; padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Sheets-chatbot</h1>
+  <div class="meta">
+    Lähettää <code>{"message":"..."}</code> Make-webhookiin ja näyttää <code>{"reply":"..."}</code>-vastauksen.
+  </div>
+
+  <div class="row" style="margin-top:12px;">
+    <input id="q" placeholder="Esim. paljonko tilauksia vuonna 2026?" />
+    <button id="send">Send</button>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <script>
+    // 1) LIITÄ TÄHÄN sun Make Custom Webhook -URL:
+    const MAKE_WEBHOOK_URL = "PASTE_YOUR_MAKE_WEBHOOK_URL_HERE";
+
+    const qEl = document.getElementById("q");
+    const chatEl = document.getElementById("chat");
+    const sendBtn = document.getElementById("send");
+
+    function addMsg(text, cls) {
+      const div = document.createElement("div");
+      div.className = `msg ${cls}`;
+      div.textContent = text;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    async function send() {
+      const text = (qEl.value || "").trim();
+      if (!text) return;
+
+      if (!MAKE_WEBHOOK_URL || MAKE_WEBHOOK_URL.includes("PASTE_YOUR_MAKE_WEBHOOK_URL_HERE")) {
+        addMsg("Lisää ensin MAKE_WEBHOOK_URL index.html-tiedostoon.", "error");
+        return;
+      }
+
+      addMsg(text, "user");
+      qEl.value = "";
+      qEl.focus();
+
+      try {
+        sendBtn.disabled = true;
+        sendBtn.textContent = "Sending...";
+
+        const res = await fetch(MAKE_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text })
+        });
+
+        const raw = await res.text();
+
+        // Make palauttaa meidän tapauksessa JSONin, mutta jos joku menee pieleen,
+        // tämä auttaa näyttämään myös ei-JSON vastaukset.
+        let data;
+        try { data = JSON.parse(raw); } catch { data = { reply: raw }; }
+
+        if (!res.ok) {
+          addMsg(`HTTP ${res.status}: ${data.reply || raw}`, "error");
+          return;
+        }
+
+        addMsg(data.reply ?? raw, "bot");
+      } catch (e) {
+        addMsg(`Virhe: ${e.message || e}`, "error");
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = "Send";
+      }
+    }
+
+    sendBtn.addEventListener("click", send);
+    qEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") send();
+    });
+
+    // Pieni aloitusviesti
+    addMsg("Kysy jotain Tilaukset-sheetistä.", "bot");
+  </script>
+</body>
+</html>
